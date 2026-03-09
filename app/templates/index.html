@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>數字記錄器 - 輸入頁</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>記錄一個數字</h1>
+        <form id="numberForm">
+            <input type="number" id="numberInput" placeholder="請輸入數字" required step="1">
+            <button type="submit">送出資料</button>
+        </form>
+        <div id="message"></div>
+        <p style="margin-top: 2rem;"><a href="/admin" style="color: var(--primary-color);">前往管理後台</a></p>
+    </div>
+
+    <script>
+        document.getElementById('numberForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const value = document.getElementById('numberInput').value;
+            const messageDiv = document.getElementById('message');
+            
+            messageDiv.textContent = '傳送中...';
+            messageDiv.className = '';
+
+            try {
+                const response = await fetch('/api/numbers', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ value: parseInt(value) })
+                });
+
+                if (response.ok) {
+                    messageDiv.textContent = '送出成功！';
+                    messageDiv.className = 'success';
+                    document.getElementById('numberInput').value = '';
+                } else {
+                    const error = await response.json();
+                    messageDiv.textContent = '失敗: ' + (error.detail || '不明錯誤');
+                    messageDiv.className = 'error';
+                }
+            } catch (err) {
+                messageDiv.textContent = '網路連線失敗';
+                messageDiv.className = 'error';
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+static/css/style.css
+# 只有模板和主要的 python 檔案需要上傳
+# info.txt 是暫存資訊，不需要
+info.txt
+check_data.py

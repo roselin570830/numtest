@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理後台 - 即時監控</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body>
+    <div class="container admin-container">
+        <h1>管理後台 (Realtime)</h1>
+        <div id="statusIndicator" style="font-size: 0.8rem; color: #666; margin-bottom: 1rem;">連線狀態: 初始化中...</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>數值</th>
+                    <th>狀態</th>
+                    <th>建立時間</th>
+                </tr>
+            </thead>
+            <tbody id="dataBody">
+                <!-- 資料將在此處動態生成 -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        const SUPABASE_URL = '{{ supabase_url }}';
+        const SUPABASE_ANON_KEY = '{{ supabase_anon_key }}';
+
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const dataBody = document.getElementById('dataBody');
+        const statusIndicator = document.getElementById('statusIndicator');
+
+        // 格式化日期
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            return date.toLocaleString();
+        }
+
+        // 建立單列數據
+        function createRow(item) {
+            const tr = document.createElement('tr');
+            const isDanger = item.value >= 55;
+            tr.id = `row-${item.id}`;
+            tr.innerHTML = `
+                <td>${item.id}</td>
+                <td>${item.value}</td>
+                <td><span class="${isDanger ? 'status-danger' : 'status-normal'}">${isDanger ? '危險' : '正常'}</span></td>
+                <td>${formatDate(item.created_at)}</td>
+            `;
+            return tr;
+        }
+
+        // 初始載入資料
+        async function fetchInitialData() {
+            console.log('Fetching initial data...');
+            const { data, error } = await supabaseClient
+                .from('numbers')
+                .select('*')
+                .order('created_at', { ascending: false })
+                .limit(50);
+
+            if (error) {
+                console.error('Fetch error:', error);
+                statusIndicator.textContent = '連線狀態: 無法讀取初始資料 (可能與 RLS 設定有關)';
+                return;
+            }
+
+            console.log('Data fetched:', data);
+            if (data.length === 0) {
+                statusIndicator.textContent = '連線狀態: 已連線 (但資料表為空或 RLS 限制)';
+            } else {
+                data.forEach(item => {
+                    dataBody.appendChild(createRow(item));
+                });
+                statusIndicator.textContent = '連線狀態: 已連線 (Realtime 已啟用)';
+            }
+        }
+
+        // 訂閱 Realtime 事件
+        function subscribeToRealtime() {
+            supabaseClient
+                .channel('schema-db-changes')
+                .on(
+                    'postgres_changes',
+                    { event: 'INSERT', schema: 'public', table: 'numbers' },
+                    (payload) => {
+                        console.log('New data received!', payload);
+                        const newRow = createRow(payload.new);
+                        // 將新列插入到最上方
+                        dataBody.insertBefore(newRow, dataBody.firstChild);
+
+                        // 若筆數超過 50 筆，移除最舊的
+                        if (dataBody.children.length > 50) {
+                            dataBody.removeChild(dataBody.lastChild);
+                        }
+                    }
+                )
+                .subscribe();
+        }
+
+        fetchInitialData();
+        subscribeToRealtime();
+    </script>
+</body>
+
+</html>
